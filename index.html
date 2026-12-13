@@ -1,0 +1,1918 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Patrimoine">
+    <meta name="theme-color" content="#070A11">
+    <title>Simulateur Patrimoine</title>
+    <!-- PWA Manifest & iOS App Icon (Injected dynamically via Canvas for crisp native icon) -->
+    <link id="apple-touch-icon" rel="apple-touch-icon">
+    <link id="pwa-manifest" rel="manifest">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js & Annotation Plugin -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --safe-top: env(safe-area-inset-top, 0px);
+            --safe-bottom: env(safe-area-inset-bottom, 0px);
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', sans-serif;
+            background-color: #070A11;
+            background-image:
+                radial-gradient(circle at 15% 10%, rgba(16, 185, 129, 0.08), transparent 40%),
+                radial-gradient(circle at 85% 25%, rgba(56, 189, 248, 0.07), transparent 45%),
+                radial-gradient(circle at 50% 90%, rgba(245, 158, 11, 0.05), transparent 50%);
+            color: #F3F4F6;
+            padding-top: var(--safe-top);
+            padding-bottom: calc(102px + var(--safe-bottom));
+            min-height: 100dvh;
+            overflow-x: hidden;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Native iOS 26 Dark Surface Cards */
+        .ios-card {
+            background: linear-gradient(180deg, rgba(26, 35, 52, 0.88) 0%, rgba(17, 24, 39, 0.92) 100%);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow:
+                inset 0 1px 0 0 rgba(255, 255, 255, 0.09),
+                0 10px 28px -6px rgba(0, 0, 0, 0.55);
+        }
+        .ios-subcard {
+            background: rgba(11, 15, 25, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        /* iOS 26 Floating Liquid Glass Bottom Navigation Bar */
+        .liquid-glass-dock {
+            position: fixed;
+            left: 50%;
+            transform: translateX(-50%);
+            bottom: calc(12px + var(--safe-bottom));
+            width: calc(100% - 24px);
+            max-width: 480px;
+            z-index: 45;
+            border-radius: 30px;
+            background: linear-gradient(
+                180deg,
+                rgba(36, 46, 66, 0.62) 0%,
+                rgba(16, 22, 34, 0.78) 100%
+            );
+            backdrop-filter: blur(28px) saturate(190%);
+            -webkit-backdrop-filter: blur(28px) saturate(190%);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            box-shadow:
+                inset 0 1.5px 1px 0 rgba(255, 255, 255, 0.34),
+                inset 0 -1px 1px 0 rgba(255, 255, 255, 0.06),
+                0 20px 44px -8px rgba(0, 0, 0, 0.82),
+                0 4px 16px rgba(0, 0, 0, 0.45);
+            padding: 5px;
+        }
+        /* Specular top glass highlight */
+        .liquid-glass-dock::before {
+            content: "";
+            position: absolute;
+            top: 1px;
+            left: 18px;
+            right: 18px;
+            height: 1px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+            pointer-events: none;
+        }
+        .dock-tab {
+            position: relative;
+            min-height: 52px;
+            border-radius: 24px;
+            transition: all 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            color: #94A3B8;
+        }
+        .dock-tab:active {
+            transform: scale(0.94);
+        }
+        .dock-tab.active {
+            color: #FFFFFF;
+            background: linear-gradient(
+                180deg,
+                rgba(255, 255, 255, 0.19) 0%,
+                rgba(255, 255, 255, 0.08) 100%
+            );
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            box-shadow:
+                inset 0 1px 0.5px rgba(255, 255, 255, 0.35),
+                0 4px 14px rgba(16, 185, 129, 0.18);
+        }
+        .dock-tab.active .tab-icon {
+            color: #34D399;
+            filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.45));
+        }
+        /* iOS Range Sliders */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 7px;
+            background: rgba(51, 65, 85, 0.75);
+            border-radius: 999px;
+            outline: none;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #FFFFFF;
+            border: 3px solid #10B981;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(16, 185, 129, 0.45);
+            transition: transform 0.14s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:active {
+            transform: scale(1.12);
+        }
+        .amber-slider::-webkit-slider-thumb {
+            border-color: #F59E0B !important;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(245, 158, 11, 0.45) !important;
+        }
+        .cyan-slider::-webkit-slider-thumb {
+            border-color: #38BDF8 !important;
+            box-shadow: 0 3px 12px rgba(0, 0, 0, 0.5), 0 0 12px rgba(56, 189, 248, 0.45) !important;
+        }
+        /* Native iOS Bottom Sheet */
+        .bottom-sheet-backdrop {
+            background: rgba(3, 6, 12, 0.72);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            transition: opacity 0.24s ease;
+        }
+        .bottom-sheet-panel {
+            background: linear-gradient(180deg, #1A2334 0%, #101622 100%);
+            border-top: 1px solid rgba(255, 255, 255, 0.16);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.22),
+                0 -16px 48px rgba(0, 0, 0, 0.8);
+            padding-bottom: calc(20px + var(--safe-bottom));
+            transform: translateY(100%);
+            transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .bottom-sheet-open .bottom-sheet-panel {
+            transform: translateY(0);
+        }
+        /* Tab View Transition */
+        .tab-panel {
+            display: none;
+            animation: fadeInTab 0.22s ease-out;
+        }
+        .tab-panel.active {
+            display: block;
+        }
+        @keyframes fadeInTab {
+            from { opacity: 0; transform: translateY(4px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Clean Scrollbars */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.25);
+            border-radius: 999px;
+        }
+    </style>
+</head>
+<body class="antialiased selection:bg-emerald-500/30 selection:text-emerald-200">
+
+    <!-- Clean Sticky iOS Top Header -->
+    <header class="sticky top-0 z-30 bg-[#070A11]/80 backdrop-blur-xl border-b border-white/[0.08]">
+        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#10B981] shadow-[0_0_10px_#10B981] shrink-0"></span>
+                <h1 class="text-[15px] sm:text-lg font-extrabold text-white tracking-tight truncate">
+                    Simulateur Patrimoine
+                </h1>
+                <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30">
+                    🔒 Local iPhone
+                </span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <button type="button" onclick="openProfileSheet()" aria-label="Mon patrimoine initial"
+                    class="h-11 px-3 rounded-2xl bg-[#10B981]/15 hover:bg-[#10B981]/25 active:scale-95 border border-[#10B981]/30 flex items-center gap-1.5 text-xs font-extrabold text-[#34D399] transition-all shadow-sm">
+                    <span>💼</span>
+                    <span>Mes Soldes</span>
+                </button>
+                <button type="button" onclick="openSettingsSheet()" aria-label="Paramètres"
+                    class="w-11 h-11 rounded-2xl bg-white/[0.07] hover:bg-white/[0.12] active:scale-95 border border-white/[0.12] flex items-center justify-center text-lg transition-all shadow-sm">
+                    ⚙️
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Mobile-First Container -->
+    <main class="max-w-3xl mx-auto px-3.5 sm:px-5 pt-4 space-y-4">
+
+        <!-- Banner if Local Profile is still at 0 € -->
+        <div id="empty-profile-banner" class="hidden ios-card rounded-3xl p-4 border border-[#F59E0B]/40 bg-gradient-to-r from-[#F59E0B]/15 via-[#111827] to-[#111827] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0">
+                <div class="text-xs font-extrabold text-[#FBBF24]">🔒 Mode anonyme actif (0 € en ligne)</div>
+                <p class="text-[11px] text-slate-300 mt-0.5">Injecte ton fichier JSON local ou saisis tes soldes : ils restent uniquement dans ton iPhone.</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <label class="min-h-[40px] px-3 rounded-xl bg-[#10B981] text-[#070A11] text-xs font-extrabold flex items-center justify-center cursor-pointer active:scale-95 transition-transform">
+                    ⬆️ Importer JSON
+                    <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                </label>
+                <button type="button" onclick="openProfileSheet()" class="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-transform">
+                    Saisir
+                </button>
+            </div>
+        </div>
+
+        <!-- ========================================================= -->
+        <!-- ONGLET 1 : SYNTHÈSE                                       -->
+        <!-- ========================================================= -->
+        <section id="tab-synthese" class="tab-panel active space-y-4">
+
+            <!-- Permanent Interactive Time Slider -->
+            <div class="ios-card rounded-3xl p-4 sm:p-5">
+                <div class="flex items-center justify-between gap-2 mb-1.5">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Horizon sélectionné</span>
+                    <span id="badge-event-pill" class="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30 truncate max-w-[62%]">
+                        Cap 1 100 €+ nets / mois
+                    </span>
+                </div>
+                <div class="flex items-baseline justify-between mb-3">
+                    <div id="val-year" class="text-2xl font-extrabold text-white tabular-nums">
+                        Déc. 2036 <span class="text-xs font-medium text-slate-400">(+10 ans)</span>
+                    </div>
+                    <div id="header-params-chip" class="text-[11px] font-semibold text-slate-400 tabular-nums">
+                        ETF 7,0 % • TMI 11 %
+                    </div>
+                </div>
+                <input type="range" id="slider-year" min="0" max="15" step="1" value="10" aria-label="Curseur temporel">
+                <div class="flex justify-between text-[10px] text-slate-400 font-semibold mt-2 tabular-nums">
+                    <span>2026</span>
+                    <span class="text-[#FBBF24]">2027 (An +1)</span>
+                    <span class="text-[#34D399]">2028 (An +2)</span>
+                    <span>2036</span>
+                    <span>2041</span>
+                </div>
+            </div>
+
+            <!-- 4 Touch-Interactive KPI Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <!-- KPI 1: Patrimoine NET Total -->
+                <button type="button" onclick="openInfoSheet('kpi_net')"
+                    class="ios-card rounded-3xl p-4 sm:p-5 text-left active:scale-[0.98] transition-transform border-l-4 border-l-[#10B981] w-full">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Patrimoine NET Total</span>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399]">Liquidation ⓘ</span>
+                    </div>
+                    <div id="kpi-total-net" class="text-3xl font-extrabold text-white mt-1.5 tabular-nums">0 €</div>
+                    <div class="mt-3 pt-2.5 border-t border-white/[0.08] flex justify-between text-xs text-slate-400 tabular-nums">
+                        <span>Perso Net / SARL Nette :</span>
+                        <span id="kpi-split-net" class="font-bold text-slate-200">0 k€ / 0 k€</span>
+                    </div>
+                    <div id="kpi-gross-subrow" class="hidden justify-between text-xs text-[#FBBF24] mt-1 tabular-nums">
+                        <span>Total Brut avant impôts :</span>
+                        <span id="kpi-total-gross" class="font-semibold">0 €</span>
+                    </div>
+                </button>
+
+                <!-- KPI 2: Rente Mensuelle NETTE (4 %) -->
+                <button type="button" onclick="openInfoSheet('kpi_rent')"
+                    class="rounded-3xl p-4 sm:p-5 text-left active:scale-[0.98] transition-transform bg-gradient-to-br from-[#064E3B]/90 via-[#0F172A]/95 to-[#161E2E] border border-[#10B981]/40 shadow-[0_10px_28px_rgba(16,185,129,0.16)] w-full">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Rente Nette (4 %) ⓘ</span>
+                        <span id="kpi-target-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/25 text-emerald-200 border border-[#10B981]/40">Objectif 1 000 €</span>
+                    </div>
+                    <div class="flex items-baseline gap-1.5 mt-1.5">
+                        <span id="kpi-rent-total" class="text-3xl font-extrabold text-white tabular-nums">0 €</span>
+                        <span class="text-xs font-semibold text-emerald-300">/ mois net</span>
+                    </div>
+                    <div class="mt-3 pt-2.5 border-t border-white/10 flex justify-between text-xs text-slate-300 tabular-nums">
+                        <span>PEA (net 17,2 % PS) :</span>
+                        <span id="kpi-rent-pea" class="font-bold text-[#34D399]">0 € / m</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-300 mt-1 tabular-nums">
+                        <span>SARL (net SSI + IR) :</span>
+                        <span id="kpi-rent-sarl" class="font-bold text-[#FBBF24]">0 € / m</span>
+                    </div>
+                </button>
+
+                <!-- KPI 3: PEA Total Brut -->
+                <button type="button" onclick="openInfoSheet('kpi_pea')"
+                    class="ios-card rounded-3xl p-4 sm:p-5 text-left active:scale-[0.98] transition-transform border-l-4 border-l-[#38BDF8] w-full">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">PEA Total Brut ⓘ</span>
+                        <span id="kpi-pea-interest-pct" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#38BDF8]/15 text-[#7DD3FC] tabular-nums">0,0 % gains</span>
+                    </div>
+                    <div id="kpi-pea-gross" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 tabular-nums">0 €</div>
+                    <div class="mt-3 pt-2.5 border-t border-white/[0.08] flex justify-between text-xs text-slate-400 tabular-nums">
+                        <span>Intérêts composés :</span>
+                        <span id="kpi-pea-interest-eur" class="font-bold text-[#38BDF8]">+0 €</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-slate-400 mt-1 tabular-nums">
+                        <span>PEA Net clôture (-17,2 %) :</span>
+                        <span id="kpi-pea-net" class="font-semibold text-[#34D399]">0 €</span>
+                    </div>
+                </button>
+
+                <!-- KPI 4: SARL Nette en Poche -->
+                <button type="button" onclick="openInfoSheet('kpi_sarl')"
+                    class="ios-card rounded-3xl p-4 sm:p-5 text-left active:scale-[0.98] transition-transform border-l-4 border-l-[#F59E0B] w-full">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">SARL Nette Poche ⓘ</span>
+                        <span id="kpi-sarl-coeff-badge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24]">Coeff. 65 %</span>
+                    </div>
+                    <div id="kpi-sarl-net" class="text-2xl sm:text-3xl font-extrabold text-white mt-1.5 tabular-nums">0 €</div>
+                    <div class="mt-3 pt-2.5 border-t border-white/[0.08] flex justify-between text-xs text-slate-400 tabular-nums">
+                        <span>Brut contrat capi. :</span>
+                        <span id="kpi-sarl-gross" class="font-bold text-slate-200">0 €</span>
+                    </div>
+                    <div class="flex justify-between text-xs text-[#F87171] mt-1 tabular-nums">
+                        <span>Ponction sortie (SSI+IR) :</span>
+                        <span id="kpi-sarl-latent" class="font-semibold">-0 €</span>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Legal PEA Contribution Cap Gauge (150 000 €) -->
+            <div class="ios-card rounded-3xl p-4 sm:p-5 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-300">Plafond légal de versements PEA</h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Cumul versé à <span id="cap-year-label" class="text-white font-semibold">Déc. 2036</span> (hors gains illimités)</p>
+                    </div>
+                    <div class="text-right tabular-nums">
+                        <span id="cap-current-val" class="text-sm font-extrabold text-[#38BDF8]">0 €</span>
+                        <span class="text-xs text-slate-400"> / 150 000 €</span>
+                    </div>
+                </div>
+                <div class="w-full h-3 rounded-full bg-[#0B0F19] border border-white/[0.07] overflow-hidden p-0.5">
+                    <div id="cap-progress-bar" class="h-full rounded-full bg-gradient-to-r from-[#10B981] via-[#38BDF8] to-[#F59E0B] transition-all duration-300" style="width: 0%;"></div>
+                </div>
+                <div class="flex justify-between items-center text-[11px] text-slate-400 tabular-nums">
+                    <span id="cap-split-text">Réguliers : 0 € • Ponctuels : 0 €</span>
+                    <span id="cap-status-badge" class="font-bold text-[#34D399]">Reste 150 000 €</span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ONGLET 2 : GRAPHIQUES                                     -->
+        <!-- ========================================================= -->
+        <section id="tab-graphiques" class="tab-panel space-y-4">
+
+            <!-- Chart 1: Patrimoine NET Réel en Poche -->
+            <div class="ios-card rounded-3xl p-4 sm:p-5">
+                <div class="mb-3">
+                    <h2 id="wealth-chart-title" class="text-sm sm:text-base font-bold text-white">Patrimoine NET Réel en Poche (2026–2041)</h2>
+                    <p id="wealth-chart-subtitle" class="text-[11px] text-slate-400 mt-0.5">Empilement du Perso NET (PEA net clôture 17,2 % PS + Livret A/AV) et de la SARL NETTE.</p>
+                </div>
+                <div class="relative w-full h-[310px] sm:h-[360px]">
+                    <canvas id="wealthChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Chart 2: Anatomie du PEA -->
+            <div class="ios-card rounded-3xl p-4 sm:p-5">
+                <div class="mb-3">
+                    <h2 class="text-sm sm:text-base font-bold text-white">Anatomie du PEA : Versements vs Intérêts Composés</h2>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Versements réguliers, apports ponctuels et gains cumulés (plafond 150 000 € de versements).</p>
+                </div>
+                <div class="relative w-full h-[310px] sm:h-[360px]">
+                    <canvas id="peaAnatomyChart"></canvas>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ONGLET 3 : VERSEMENTS PEA                                 -->
+        <!-- ========================================================= -->
+        <section id="tab-versements" class="tab-panel space-y-4">
+
+            <!-- Summary Card & Add Button -->
+            <div class="ios-card rounded-3xl p-4 sm:p-5 space-y-4">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h2 class="text-base font-extrabold text-white">Versements Ponctuels PEA</h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Injectés fin décembre (0 % de gain l'année même, intérêts composés dès l'année suivante). Plafond global : 150 000 €.</p>
+                    </div>
+                    <button type="button" onclick="toggleAddDepositForm()"
+                        class="min-h-[44px] px-3.5 py-2 rounded-2xl bg-[#10B981] hover:bg-[#34D399] active:scale-95 text-[#070A11] text-xs font-extrabold transition-all shrink-0 shadow-md">
+                        + Ajouter
+                    </button>
+                </div>
+
+                <!-- Add One-Time Deposit Form (Collapsible) -->
+                <form id="add-deposit-form" onsubmit="handleAddDeposit(event)" class="hidden ios-subcard rounded-2xl p-4 space-y-3 border border-[#10B981]/30">
+                    <div class="text-xs font-bold text-[#34D399]">Nouveau versement ponctuel sur le PEA</div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="dep-year" class="block text-[11px] font-semibold text-slate-300 mb-1">Année (Déc.)</label>
+                            <select id="dep-year" class="w-full min-h-[44px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#10B981] outline-none">
+                                <!-- Populated 2026..2041 -->
+                            </select>
+                        </div>
+                        <div>
+                            <label for="dep-amount" class="block text-[11px] font-semibold text-slate-300 mb-1">Montant (€)</label>
+                            <input type="number" id="dep-amount" inputmode="numeric" min="100" max="150000" step="100" placeholder="5000" required
+                                class="w-full min-h-[44px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#10B981] outline-none tabular-nums">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label for="dep-label" class="block text-[11px] font-semibold text-slate-300 mb-1">Libellé</label>
+                            <input type="text" id="dep-label" maxlength="42" placeholder="Ex : Prime annuelle, Vente véhicule..." required
+                                class="w-full min-h-[44px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm text-white focus:border-[#10B981] outline-none">
+                        </div>
+                        <div>
+                            <label for="dep-type" class="block text-[11px] font-semibold text-slate-300 mb-1">Nature de l'apport</label>
+                            <select id="dep-type" class="w-full min-h-[44px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#10B981] outline-none">
+                                <option value="unplanned" selected>Imprévu / Opportunité</option>
+                                <option value="planned">Prévu au plan initial</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" onclick="toggleAddDepositForm(false)" class="min-h-[44px] px-4 rounded-xl text-xs font-semibold text-slate-400 hover:text-white">
+                            Annuler
+                        </button>
+                        <button type="submit" class="min-h-[44px] px-4 rounded-xl bg-[#10B981] text-[#070A11] text-xs font-extrabold active:scale-95 transition-transform">
+                            Enregistrer
+                        </button>
+                    </div>
+                </form>
+
+                <!-- Impact Stratégique des Versements Non Prévus -->
+                <div id="unplanned-impact-card" class="ios-subcard rounded-2xl p-4 space-y-3 border border-[#38BDF8]/30 bg-gradient-to-br from-[#0B1324] to-[#0E182B]">
+                    <!-- Populated dynamically -->
+                </div>
+
+                <!-- Historique : Versements Ponctuels Non Prévus -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#38BDF8]">Historique des apports non prévus</h3>
+                        <span id="unplanned-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#38BDF8]/15 text-[#7DD3FC] tabular-nums">0 €</span>
+                    </div>
+                    <div id="unplanned-deposits-list" class="space-y-2.5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <!-- Versements Ponctuels Prévus au Plan Initial -->
+                <div class="space-y-2 pt-1">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-extrabold uppercase tracking-wider text-[#FBBF24]">Apports ponctuels prévus au plan</h3>
+                        <span id="planned-total-badge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#F59E0B]/15 text-[#FBBF24] tabular-nums">0 €</span>
+                    </div>
+                    <div id="deposits-list" class="space-y-2.5">
+                        <!-- Populated dynamically -->
+                    </div>
+                </div>
+
+                <div class="flex justify-end">
+                    <button type="button" onclick="clearAllDeposits()" class="text-[11px] font-semibold text-slate-400 hover:text-red-400 underline underline-offset-4 py-1">
+                        Effacer tous les versements ponctuels
+                    </button>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- ONGLET 4 : TABLEAU                                        -->
+        <!-- ========================================================= -->
+        <section id="tab-tableau" class="tab-panel space-y-4">
+
+            <div class="ios-card rounded-3xl overflow-hidden">
+                <div class="p-4 sm:p-5 border-b border-white/[0.08] flex items-center justify-between gap-2">
+                    <div>
+                        <h2 class="text-sm sm:text-base font-extrabold text-white">Projection Annuelle (2026 – 2041)</h2>
+                        <p class="text-[11px] text-slate-400 mt-0.5">Touchez un en-tête <span class="text-slate-200 font-semibold">ⓘ</span> ou une ligne pour le détail fiscal complet.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-[#0B0F19]/90 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-400 border-b border-white/[0.08]">
+                                <th class="py-3.5 px-3 sticky left-0 bg-[#0B0F19] z-10">Année</th>
+                                <th class="py-3.5 px-2.5 text-right text-[#34D399] cursor-pointer whitespace-nowrap" onclick="openInfoSheet('header_net')">
+                                    Patrimoine NET <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#10B981]/20 text-[#34D399] text-[9px]">ⓘ</span>
+                                </th>
+                                <th class="py-3.5 px-2.5 text-right text-slate-200 cursor-pointer whitespace-nowrap" onclick="openInfoSheet('header_pea')">
+                                    PEA Brut <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-slate-700 text-slate-300 text-[9px]">ⓘ</span>
+                                </th>
+                                <th class="py-3.5 px-2.5 text-right text-[#FBBF24] cursor-pointer whitespace-nowrap" onclick="openInfoSheet('header_sarl')">
+                                    SARL Nette <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#F59E0B]/20 text-[#FBBF24] text-[9px]">ⓘ</span>
+                                </th>
+                                <th class="py-3.5 px-2.5 text-right text-slate-300 whitespace-nowrap">Vers./mois</th>
+                                <th class="py-3.5 px-2.5 text-right text-amber-300 whitespace-nowrap">Ponctuel PEA</th>
+                                <th class="py-3.5 px-2.5 text-right text-[#38BDF8] whitespace-nowrap">Gains PEA</th>
+                                <th class="py-3.5 px-3 text-right text-[#10B981] cursor-pointer whitespace-nowrap" onclick="openInfoSheet('header_rent')">
+                                    Rente 4% Nette <span class="inline-flex items-center justify-center w-3.5 h-3.5 rounded-full bg-[#10B981]/20 text-[#34D399] text-[9px]">ⓘ</span>
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="breakdown-tbody" class="divide-y divide-white/[0.06] text-xs tabular-nums">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+
+    </main>
+
+    <!-- ========================================================= -->
+    <!-- iOS 26 LIQUID GLASS FLOATING BOTTOM NAVIGATION BAR        -->
+    <!-- ========================================================= -->
+    <nav class="liquid-glass-dock" aria-label="Navigation principale">
+        <div class="grid grid-cols-4 gap-1">
+            <button type="button" id="nav-synthese" onclick="switchTab('synthese')" class="dock-tab active flex flex-col items-center justify-center py-1.5 px-1">
+                <svg class="tab-icon w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                </svg>
+                <span class="text-[10px] font-bold tracking-tight">Synthèse</span>
+            </button>
+
+            <button type="button" id="nav-graphiques" onclick="switchTab('graphiques')" class="dock-tab flex flex-col items-center justify-center py-1.5 px-1">
+                <svg class="tab-icon w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18L9 11.25l4.306 4.307a11.95 11.95 0 015.814-5.519l2.74-1.22m0 0l-5.94-2.28m5.94 2.28l-2.28 5.941" />
+                </svg>
+                <span class="text-[10px] font-bold tracking-tight">Graphiques</span>
+            </button>
+
+            <button type="button" id="nav-versements" onclick="switchTab('versements')" class="dock-tab flex flex-col items-center justify-center py-1.5 px-1">
+                <svg class="tab-icon w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v12m-3-2.818l.879.659c1.171.879 3.07.879 4.242 0 1.172-.879 1.172-2.303 0-3.182C13.536 12.219 12.768 12 12 12c-.725 0-1.45-.22-2.003-.659-1.106-.879-1.106-2.303 0-3.182s2.9-.879 4.006 0l.415.33M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+                <span class="text-[10px] font-bold tracking-tight">Versements</span>
+            </button>
+
+            <button type="button" id="nav-tableau" onclick="switchTab('tableau')" class="dock-tab flex flex-col items-center justify-center py-1.5 px-1">
+                <svg class="tab-icon w-5 h-5 mb-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M3.375 19.5h17.25m-17.25 0a1.125 1.125 0 01-1.125-1.125M3.375 19.5h7.5c.621 0 1.125-.504 1.125-1.125m-9.75 0V5.625m0 12.75v-1.5c0-.621.504-1.125 1.125-1.125m18.375 2.625V5.625m0 12.75c0 .621-.504 1.125-1.125 1.125m1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125m0 3.75h-7.5A1.125 1.125 0 0112 18.375m9.75-12.75c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125m19.5 0v1.5c0 .621-.504 1.125-1.125 1.125M2.25 5.625v1.5c0 .621.504 1.125 1.125 1.125m0 0h17.25m-17.25 0h7.5c.621 0 1.125.504 1.125 1.125M3.375 8.25c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125m17.25-3.75h-7.5c-.621 0-1.125.504-1.125 1.125m8.625-1.125c.621 0 1.125.504 1.125 1.125v1.5c0 .621-.504 1.125-1.125 1.125" />
+                </svg>
+                <span class="text-[10px] font-bold tracking-tight">Tableau</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- ========================================================= -->
+    <!-- BOTTOM SHEET 1 : PARAMÈTRES & HYPOTHÈSES                  -->
+    <!-- ========================================================= -->
+    <div id="settings-sheet" class="fixed inset-0 z-50 hidden">
+        <div class="bottom-sheet-backdrop absolute inset-0" onclick="closeSettingsSheet()"></div>
+        <div class="bottom-sheet-panel absolute bottom-0 left-0 right-0 max-w-2xl mx-auto rounded-t-[32px] p-5 space-y-4 max-h-[88dvh] overflow-y-auto">
+            <!-- iOS Grabber Pill -->
+            <div class="w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-1"></div>
+
+            <div class="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">⚙️ Paramètres & Hypothèses</h2>
+                    <p class="text-[11px] text-slate-400">Recalcul instantané sur l'ensemble des onglets.</p>
+                </div>
+                <button type="button" onclick="closeSettingsSheet()" class="w-9 h-9 rounded-full bg-white/10 text-slate-300 font-bold text-sm flex items-center justify-center">✕</button>
+            </div>
+
+            <!-- Toggle Gross Values -->
+            <label class="ios-subcard p-3.5 rounded-2xl flex items-center justify-between gap-3 cursor-pointer select-none min-h-[52px]">
+                <div>
+                    <div class="text-xs font-bold text-white">Afficher les valeurs brutes</div>
+                    <div class="text-[11px] text-slate-400">Ajoute la courbe brute pointillée et les montants bruts en sous-ligne.</div>
+                </div>
+                <input type="checkbox" id="toggle-gross" onchange="updateSimulation()" class="w-5 h-5 rounded accent-[#F59E0B] shrink-0">
+            </label>
+
+            <!-- Slider: Rendement ETF -->
+            <div class="ios-subcard p-3.5 rounded-2xl">
+                <div class="flex justify-between items-baseline mb-2">
+                    <label for="slider-return" class="text-xs font-bold text-slate-200">Rendement annuel moyen ETF</label>
+                    <span id="val-return" class="text-sm font-extrabold text-[#38BDF8] tabular-nums">7,0 % / an</span>
+                </div>
+                <input type="range" id="slider-return" class="cyan-slider" min="4" max="10" step="0.5" value="7">
+                <div class="flex justify-between text-[10px] text-slate-500 mt-1.5 tabular-nums">
+                    <span>4,0 %</span>
+                    <span>7,0 % (défaut)</span>
+                    <span>10,0 %</span>
+                </div>
+            </div>
+
+            <!-- Slider: Bénéfice net 2027 SARL -->
+            <div class="ios-subcard p-3.5 rounded-2xl">
+                <div class="flex justify-between items-baseline mb-1">
+                    <label for="slider-benef2027" class="text-xs font-bold text-slate-200">Bénéfice net 2027 laissé en SARL</label>
+                    <span id="val-benef2027" class="text-sm font-extrabold text-[#F59E0B] tabular-nums">0 €</span>
+                </div>
+                <div class="text-[11px] text-slate-400 mb-2">
+                    Plafond SARL fin Déc. 2027 : <span id="val-sarl-total2027" class="font-bold text-white tabular-nums">0 € bruts</span> (<span id="val-sarl-net2027" class="text-[#34D399] font-semibold tabular-nums">0 € nets</span>)
+                </div>
+                <input type="range" id="slider-benef2027" class="amber-slider" min="0" max="20000" step="500" value="0">
+                <div class="flex justify-between text-[10px] text-slate-500 mt-1.5 tabular-nums">
+                    <span>0 €</span>
+                    <span>10 000 €</span>
+                    <span>20 000 €</span>
+                </div>
+            </div>
+
+            <!-- Slider: Frais SARL dès 2028 -->
+            <div class="ios-subcard p-3.5 rounded-2xl">
+                <div class="flex justify-between items-baseline mb-2">
+                    <label for="slider-fees" class="text-xs font-bold text-slate-200">Frais annuels SARL (dès 2028)</label>
+                    <span id="val-fees" class="text-sm font-extrabold text-slate-200 tabular-nums">1 100 €/an</span>
+                </div>
+                <input type="range" id="slider-fees" min="600" max="1600" step="100" value="1100">
+                <div class="flex justify-between text-[10px] text-slate-500 mt-1.5 tabular-nums">
+                    <span>600 €/an</span>
+                    <span>1 100 €/an</span>
+                    <span>1 600 €/an</span>
+                </div>
+            </div>
+
+            <!-- TMI Sortie SARL -->
+            <div class="ios-subcard p-3.5 rounded-2xl">
+                <div class="flex justify-between items-baseline mb-2">
+                    <span class="text-xs font-bold text-slate-200">Fiscalité sortie SARL (URSSAF TNS + IR)</span>
+                    <span id="val-tmi" class="text-xs font-extrabold text-[#10B981]">TMI 11 % (coeff. 0,65)</span>
+                </div>
+                <div class="grid grid-cols-2 gap-2 bg-[#070A11] border border-white/10 p-1 rounded-2xl">
+                    <button type="button" id="tmi-11" onclick="setTmi(11)" class="min-h-[42px] text-xs font-extrabold rounded-xl bg-[#10B981] text-[#070A11] transition-all">
+                        TMI 11 % (65 % nets)
+                    </button>
+                    <button type="button" id="tmi-30" onclick="setTmi(30)" class="min-h-[42px] text-xs font-semibold rounded-xl text-slate-400 hover:text-white transition-all">
+                        TMI 30 % (52 % nets)
+                    </button>
+                </div>
+            </div>
+
+            <button type="button" onclick="closeSettingsSheet()" class="w-full min-h-[48px] rounded-2xl bg-[#10B981] text-[#070A11] text-sm font-extrabold active:scale-[0.98] transition-transform">
+                Valider & fermer
+            </button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- BOTTOM SHEET 3 : MON PATRIMOINE INITIAL (100 % LOCAL)     -->
+    <!-- ========================================================= -->
+    <div id="profile-sheet" class="fixed inset-0 z-50 hidden">
+        <div class="bottom-sheet-backdrop absolute inset-0" onclick="closeProfileSheet()"></div>
+        <div class="bottom-sheet-panel absolute bottom-0 left-0 right-0 max-w-2xl mx-auto rounded-t-[32px] p-5 space-y-4 max-h-[90dvh] overflow-y-auto">
+            <div class="w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-1"></div>
+
+            <div class="flex items-center justify-between pb-2 border-b border-white/[0.08]">
+                <div>
+                    <h2 class="text-base font-extrabold text-white">💼 Mes Soldes & Paramètres Locaux</h2>
+                    <p class="text-[11px] text-emerald-300">🔒 Stockés uniquement dans la mémoire de ton iPhone (jamais envoyés en ligne).</p>
+                </div>
+                <button type="button" onclick="closeProfileSheet()" class="w-9 h-9 rounded-full bg-white/10 text-slate-300 font-bold text-sm flex items-center justify-center shrink-0">✕</button>
+            </div>
+
+            <form id="profile-form" onsubmit="saveLocalProfile(event)" class="space-y-3">
+                <!-- PEA Initial -->
+                <div class="ios-subcard p-3.5 rounded-2xl space-y-2.5">
+                    <div class="text-xs font-extrabold text-[#38BDF8]">1. PEA (Base Déc. 2026)</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="prof-pea-gross" class="block text-[10px] font-semibold text-slate-400 mb-1">Valorisation brute (€)</label>
+                            <input type="number" id="prof-pea-gross" inputmode="numeric" min="0" step="1" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#38BDF8] outline-none tabular-nums">
+                        </div>
+                        <div>
+                            <label for="prof-pea-contrib" class="block text-[10px] font-semibold text-slate-400 mb-1">Total déjà versé (€)</label>
+                            <input type="number" id="prof-pea-contrib" inputmode="numeric" min="0" step="1" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#38BDF8] outline-none tabular-nums">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="prof-pea-dca1" class="block text-[10px] font-semibold text-slate-400 mb-1">DCA 2027–2028 (€/mois)</label>
+                            <input type="number" id="prof-pea-dca1" inputmode="numeric" min="0" step="10" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#38BDF8] outline-none tabular-nums">
+                        </div>
+                        <div>
+                            <label for="prof-pea-dca2" class="block text-[10px] font-semibold text-slate-400 mb-1">DCA dès 2029 (€/mois)</label>
+                            <input type="number" id="prof-pea-dca2" inputmode="numeric" min="0" step="10" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#38BDF8] outline-none tabular-nums">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Épargne de précaution -->
+                <div class="ios-subcard p-3.5 rounded-2xl space-y-2.5">
+                    <div class="text-xs font-extrabold text-slate-200">2. Épargne de précaution (Livret A / Fonds €)</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="prof-prec-init" class="block text-[10px] font-semibold text-slate-400 mb-1">Solde initial (€)</label>
+                            <input type="number" id="prof-prec-init" inputmode="numeric" min="0" step="100" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#10B981] outline-none tabular-nums">
+                        </div>
+                        <div>
+                            <label for="prof-prec-monthly" class="block text-[10px] font-semibold text-slate-400 mb-1">Épargne mensuelle (€/mois)</label>
+                            <input type="number" id="prof-prec-monthly" inputmode="numeric" min="0" step="10" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#10B981] outline-none tabular-nums">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SARL -->
+                <div class="ios-subcard p-3.5 rounded-2xl space-y-2.5">
+                    <div class="text-xs font-extrabold text-[#FBBF24]">3. Trésorerie & Apports SARL</div>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="prof-sarl-init" class="block text-[10px] font-semibold text-slate-400 mb-1">Trésorerie Déc. 2026 (€)</label>
+                            <input type="number" id="prof-sarl-init" inputmode="numeric" min="0" step="100" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#F59E0B] outline-none tabular-nums">
+                        </div>
+                        <div>
+                            <label for="prof-sarl-extra2027" class="block text-[10px] font-semibold text-slate-400 mb-1">Cession actif 2027 (€)</label>
+                            <input type="number" id="prof-sarl-extra2027" inputmode="numeric" min="0" step="100" required
+                                class="w-full min-h-[42px] px-3 rounded-xl bg-[#070A11] border border-white/15 text-sm font-bold text-white focus:border-[#F59E0B] outline-none tabular-nums">
+                        </div>
+                    </div>
+                </div>
+
+                <button type="submit" class="w-full min-h-[48px] rounded-2xl bg-[#10B981] text-[#070A11] text-sm font-extrabold active:scale-[0.98] transition-transform">
+                    Enregistrer en local sur cet iPhone
+                </button>
+            </form>
+
+            <!-- Sauvegarde / Restauration JSON -->
+            <div class="ios-subcard p-3.5 rounded-2xl space-y-2.5 border border-white/[0.08]">
+                <div class="text-xs font-bold text-slate-200">Sauvegarde / Transfert (Fichier JSON local)</div>
+                <p class="text-[11px] text-slate-400">Exporte une sauvegarde dans tes Fichiers iCloud ou restaure tes données sur un nouvel iPhone.</p>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="exportBackupJSON()" class="min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
+                        ⬇️ Exporter JSON
+                    </button>
+                    <label class="min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer">
+                        ⬆️ Importer JSON
+                        <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
+                    </label>
+                </div>
+                <div id="backup-feedback" class="text-[11px] text-emerald-300 font-semibold hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- BOTTOM SHEET 2 : FICHE EXPLICATIVE TACTILE (FISCALITÉ)    -->
+    <!-- ========================================================= -->
+    <div id="info-sheet" class="fixed inset-0 z-50 hidden">
+        <div class="bottom-sheet-backdrop absolute inset-0" onclick="closeInfoSheet()"></div>
+        <div class="bottom-sheet-panel absolute bottom-0 left-0 right-0 max-w-2xl mx-auto rounded-t-[32px] p-5 space-y-4 max-h-[85dvh] overflow-y-auto">
+            <div class="w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-1"></div>
+            <div class="flex items-start justify-between gap-3 pb-2 border-b border-white/[0.08]">
+                <h3 id="info-sheet-title" class="text-base font-extrabold text-white">Détail du calcul</h3>
+                <button type="button" onclick="closeInfoSheet()" class="w-9 h-9 rounded-full bg-white/10 text-slate-300 font-bold text-sm flex items-center justify-center shrink-0">✕</button>
+            </div>
+            <div id="info-sheet-body" class="text-xs sm:text-sm text-slate-200 leading-relaxed space-y-3">
+                <!-- Populated dynamically -->
+            </div>
+            <button type="button" onclick="closeInfoSheet()" class="w-full min-h-[46px] rounded-2xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold">
+                Fermer
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Storage Keys (100 % Local on Device — Zero Sensitive Data Hardcoded in File)
+        const STORAGE_KEY_DEPOSITS = 'patrimoine_pea_deposits_anon_v1';
+        const STORAGE_KEY_PROFILE = 'patrimoine_local_profile_v1';
+
+        const PEA_LEGAL_CAP = 150000;
+
+        // Completely Anonymized Zero Baseline (Safe to Host Publicly)
+        const ANONYMOUS_PROFILE = {
+            peaInitialGross: 0,
+            peaInitialContrib: 0,
+            peaMonthly2027_2028: 0,
+            peaMonthly2029Plus: 0,
+            precautionInitial: 0,
+            precautionMonthly: 0,
+            sarlCash2026: 0,
+            sarlAssetSale2027: 0
+        };
+
+        // Application State
+        const state = {
+            activeTab: 'synthese',
+            selectedYear: 10,       // Déc. 2036 (+10 ans)
+            benef2027: 0,
+            etfReturn: 0.07,
+            tmi: 11,                // 11% -> coeff 0.65 | 30% -> coeff 0.52
+            sarlAnnualFees: 1100,
+            showGross: false,
+            profile: loadProfile(),
+            oneTimeDeposits: loadDeposits()
+        };
+
+        let wealthChart = null;
+        let peaAnatomyChart = null;
+        let latestData = [];
+
+        // Formatting Helpers
+        const fmtEur = (val) => Math.round(val).toLocaleString('fr-FR') + ' €';
+        const fmtPct = (val) => (val * 100).toFixed(1).replace('.', ',') + ' %';
+
+        // Generate Crisp iOS Home Screen Icon & PWA Manifest Dynamically
+        function initPWA() {
+            try {
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+
+                // Dark background
+                ctx.fillStyle = '#070A11';
+                ctx.fillRect(0, 0, 512, 512);
+
+                // Subtle radial emerald glow
+                const grad = ctx.createRadialGradient(256, 256, 40, 256, 256, 240);
+                grad.addColorStop(0, 'rgba(16, 185, 129, 0.35)');
+                grad.addColorStop(1, 'rgba(7, 10, 17, 0)');
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, 512, 512);
+
+                // Rising Chart Bars
+                ctx.fillStyle = '#38BDF8';
+                ctx.beginPath();
+                ctx.roundRect(110, 290, 64, 112, 16);
+                ctx.fill();
+
+                ctx.fillStyle = '#10B981';
+                ctx.beginPath();
+                ctx.roundRect(224, 210, 64, 192, 16);
+                ctx.fill();
+
+                ctx.fillStyle = '#34D399';
+                ctx.beginPath();
+                ctx.roundRect(338, 120, 64, 282, 16);
+                ctx.fill();
+
+                const iconDataUrl = canvas.toDataURL('image/png');
+                const appleIconLink = document.getElementById('apple-touch-icon');
+                if (appleIconLink) appleIconLink.href = iconDataUrl;
+
+                const manifest = {
+                    name: 'Simulateur Patrimoine',
+                    short_name: 'Patrimoine',
+                    start_url: '.',
+                    display: 'standalone',
+                    background_color: '#070A11',
+                    theme_color: '#070A11',
+                    icons: [
+                        {
+                            src: iconDataUrl,
+                            sizes: '512x512',
+                            type: 'image/png',
+                            purpose: 'any maskable'
+                        }
+                    ]
+                };
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const manifestLink = document.getElementById('pwa-manifest');
+                if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+            } catch (e) {
+                // Ignore if canvas/blob restricted
+            }
+        }
+
+        function loadProfile() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_PROFILE);
+                if (!raw) return { ...ANONYMOUS_PROFILE };
+                const parsed = JSON.parse(raw);
+                return { ...ANONYMOUS_PROFILE, ...parsed };
+            } catch (e) {
+                return { ...ANONYMOUS_PROFILE };
+            }
+        }
+
+        function persistProfile() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PROFILE, JSON.stringify(state.profile));
+            } catch (e) {
+                // Ignore storage quota issues
+            }
+        }
+
+        function loadDeposits() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_DEPOSITS);
+                if (!raw) return [];
+                const parsed = JSON.parse(raw);
+                if (!Array.isArray(parsed)) return [];
+                return parsed.map(d => ({
+                    ...d,
+                    isPlanned: Boolean(d.isPlanned)
+                }));
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function saveDeposits() {
+            try {
+                localStorage.setItem(STORAGE_KEY_DEPOSITS, JSON.stringify(state.oneTimeDeposits));
+            } catch (e) {
+                // Ignore storage quota issues
+            }
+        }
+
+        // Tab Navigation (iOS 26 Liquid Glass Dock)
+        function switchTab(tabName) {
+            state.activeTab = tabName;
+            ['synthese', 'graphiques', 'versements', 'tableau'].forEach(name => {
+                const panel = document.getElementById(`tab-${name}`);
+                const navBtn = document.getElementById(`nav-${name}`);
+                if (name === tabName) {
+                    panel.classList.add('active');
+                    navBtn.classList.add('active');
+                } else {
+                    panel.classList.remove('active');
+                    navBtn.classList.remove('active');
+                }
+            });
+
+            if (tabName === 'graphiques') {
+                renderCharts(latestData);
+            }
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Bottom Sheet Controls
+        function openSettingsSheet() {
+            const sheet = document.getElementById('settings-sheet');
+            sheet.classList.remove('hidden');
+            requestAnimationFrame(() => sheet.classList.add('bottom-sheet-open'));
+        }
+
+        function closeSettingsSheet() {
+            const sheet = document.getElementById('settings-sheet');
+            sheet.classList.remove('bottom-sheet-open');
+            setTimeout(() => sheet.classList.add('hidden'), 260);
+        }
+
+        function openProfileSheet() {
+            const p = state.profile;
+            document.getElementById('prof-pea-gross').value = p.peaInitialGross;
+            document.getElementById('prof-pea-contrib').value = p.peaInitialContrib;
+            document.getElementById('prof-pea-dca1').value = p.peaMonthly2027_2028;
+            document.getElementById('prof-pea-dca2').value = p.peaMonthly2029Plus;
+            document.getElementById('prof-prec-init').value = p.precautionInitial;
+            document.getElementById('prof-prec-monthly').value = p.precautionMonthly;
+            document.getElementById('prof-sarl-init').value = p.sarlCash2026;
+            document.getElementById('prof-sarl-extra2027').value = p.sarlAssetSale2027;
+
+            const sheet = document.getElementById('profile-sheet');
+            sheet.classList.remove('hidden');
+            requestAnimationFrame(() => sheet.classList.add('bottom-sheet-open'));
+        }
+
+        function closeProfileSheet() {
+            const sheet = document.getElementById('profile-sheet');
+            sheet.classList.remove('bottom-sheet-open');
+            setTimeout(() => sheet.classList.add('hidden'), 260);
+        }
+
+        function saveLocalProfile(event) {
+            event.preventDefault();
+            state.profile = {
+                peaInitialGross: Math.max(0, Number(document.getElementById('prof-pea-gross').value) || 0),
+                peaInitialContrib: Math.max(0, Number(document.getElementById('prof-pea-contrib').value) || 0),
+                peaMonthly2027_2028: Math.max(0, Number(document.getElementById('prof-pea-dca1').value) || 0),
+                peaMonthly2029Plus: Math.max(0, Number(document.getElementById('prof-pea-dca2').value) || 0),
+                precautionInitial: Math.max(0, Number(document.getElementById('prof-prec-init').value) || 0),
+                precautionMonthly: Math.max(0, Number(document.getElementById('prof-prec-monthly').value) || 0),
+                sarlCash2026: Math.max(0, Number(document.getElementById('prof-sarl-init').value) || 0),
+                sarlAssetSale2027: Math.max(0, Number(document.getElementById('prof-sarl-extra2027').value) || 0)
+            };
+            persistProfile();
+            updateSimulation();
+            closeProfileSheet();
+        }
+
+        function exportBackupJSON() {
+            const payload = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                profile: state.profile,
+                oneTimeDeposits: state.oneTimeDeposits,
+                settings: {
+                    benef2027: state.benef2027,
+                    etfReturn: state.etfReturn,
+                    tmi: state.tmi,
+                    sarlAnnualFees: state.sarlAnnualFees
+                }
+            };
+            const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `sauvegarde-patrimoine-${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            const fb = document.getElementById('backup-feedback');
+            fb.textContent = 'Sauvegarde JSON téléchargée sur cet appareil.';
+            fb.classList.remove('hidden');
+        }
+
+        function importBackupJSON(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.profile) {
+                        state.profile = { ...ANONYMOUS_PROFILE, ...data.profile };
+                        persistProfile();
+                    }
+                    if (Array.isArray(data.oneTimeDeposits)) {
+                        state.oneTimeDeposits = data.oneTimeDeposits;
+                        saveDeposits();
+                    }
+                    if (data.settings) {
+                        if (typeof data.settings.benef2027 === 'number') {
+                            document.getElementById('slider-benef2027').value = data.settings.benef2027;
+                        }
+                        if (typeof data.settings.etfReturn === 'number') {
+                            document.getElementById('slider-return').value = (data.settings.etfReturn * 100).toFixed(1);
+                        }
+                        if (typeof data.settings.sarlAnnualFees === 'number') {
+                            document.getElementById('slider-fees').value = data.settings.sarlAnnualFees;
+                        }
+                        if (data.settings.tmi === 11 || data.settings.tmi === 30) {
+                            setTmi(data.settings.tmi);
+                        }
+                    }
+                    updateSimulation();
+                    const fb = document.getElementById('backup-feedback');
+                    if (fb) {
+                        fb.textContent = 'Données injectées avec succès dans la mémoire locale de cet iPhone.';
+                        fb.classList.remove('hidden');
+                    }
+                } catch (err) {
+                    const fb = document.getElementById('backup-feedback');
+                    if (fb) {
+                        fb.textContent = 'Fichier JSON invalide.';
+                        fb.classList.remove('hidden');
+                    }
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openInfoSheet(type, yearIndex = null) {
+            const sheet = document.getElementById('info-sheet');
+            const titleEl = document.getElementById('info-sheet-title');
+            const bodyEl = document.getElementById('info-sheet-body');
+            const row = yearIndex !== null ? latestData[yearIndex] : latestData[state.selectedYear];
+            const coeffPct = state.tmi === 11 ? 65 : 52;
+            const cutPct = state.tmi === 11 ? 35 : 48;
+
+            if (type === 'header_net' || type === 'kpi_net') {
+                titleEl.textContent = 'Patrimoine NET Total = Liquidation intégrale';
+                bodyEl.innerHTML = `
+                    <p>Cet indicateur mesure ce qu'il te reste <strong class="text-white">réellement en poche</strong> si tu vends et clôtures toutes tes enveloppes à cette date :</p>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-2 text-xs">
+                        <div>• <strong class="text-[#34D399]">Clôture PEA (&gt; 5 ans) :</strong> 0 % d'IR, mais <strong class="text-[#F87171]">17,2 % de prélèvements sociaux</strong> sont déduits sur l'intégralité des plus-values cumulées.</div>
+                        <div>• <strong class="text-[#FBBF24]">Liquidation SARL :</strong> conversion nette à <strong class="text-white">${coeffPct} %</strong> après cotisations sociales URSSAF TNS et IR à TMI ${state.tmi} % (-${cutPct} %).</div>
+                        <div>• <strong class="text-white">Livret A / Fonds Euros AV :</strong> épargne de précaution liquide nette.</div>
+                    </div>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="font-bold text-[#34D399] mb-1">Détail à Déc. ${row.calendarYear} :</div>
+                        <div class="flex justify-between"><span>PEA Brut :</span><span class="font-semibold text-white">${fmtEur(row.peaGross)}</span></div>
+                        <div class="flex justify-between text-[#F87171]"><span>Impôts clôture PEA (17,2 % PS sur ${fmtEur(row.peaGains)} gains) :</span><span>-${fmtEur(row.peaLatentTax)}</span></div>
+                        <div class="flex justify-between text-[#34D399]"><span>PEA Net en poche :</span><span class="font-bold">${fmtEur(row.peaNet)}</span></div>
+                        <div class="flex justify-between"><span>Précaution (Livret A / AV) :</span><span class="text-white">${fmtEur(row.precautionNet)}</span></div>
+                        <div class="flex justify-between"><span>SARL Nette (${coeffPct} % de ${fmtEur(row.sarlGross)}) :</span><span class="text-[#FBBF24] font-semibold">${fmtEur(row.sarlNet)}</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-white"><span>Total NET en poche :</span><span class="text-[#34D399]">${fmtEur(row.totalNet)}</span></div>
+                    </div>
+                `;
+            } else if (type === 'header_rent' || type === 'kpi_rent') {
+                titleEl.textContent = 'Rente Mensuelle NETTE = Règle des 4 %';
+                bodyEl.innerHTML = `
+                    <p>Dans ce scénario rentier, <strong class="text-white">tu ne vends pas tout</strong> : tu prélèves <strong class="text-[#34D399]">4 % par an sur le capital brut investi</strong> (PEA + SARL), puis on déduit la fiscalité propre à chaque flux sortant avant de diviser par 12 :</p>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-2 text-xs">
+                        <div>• <strong class="text-[#34D399]">Retrait PEA (&gt; 5 ans) :</strong> les 17,2 % de prélèvements sociaux ne s'appliquent que sur la quote-part de gains contenue dans le retrait (soit ~93,5 % à 94 % nets en poche).</div>
+                        <div>• <strong class="text-[#FBBF24]">Retrait SARL :</strong> ponction URSSAF TNS + IR à TMI ${state.tmi} % (${coeffPct} % nets en poche).</div>
+                    </div>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="font-bold text-[#34D399] mb-1">Détail à Déc. ${row.calendarYear} :</div>
+                        <div class="flex justify-between"><span>Retrait annuel brut (4 % de ${fmtEur(row.peaGross + row.sarlGross)}) :</span><span class="text-white font-semibold">${fmtEur((row.peaGross + row.sarlGross) * 0.04)} / an</span></div>
+                        <div class="flex justify-between text-[#34D399]"><span>Rente nette PEA :</span><span class="font-bold">${fmtEur(row.rentPeaMonthly)} / mois</span></div>
+                        <div class="flex justify-between text-[#FBBF24]"><span>Rente nette SARL :</span><span class="font-bold">${fmtEur(row.rentSarlMonthly)} / mois</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-white"><span>Total mensuel net en poche :</span><span class="text-[#10B981]">${fmtEur(row.rentTotalMonthly)} / mois</span></div>
+                    </div>
+                `;
+            } else if (type === 'header_pea' || type === 'kpi_pea') {
+                titleEl.textContent = `Anatomie du PEA à Déc. ${row.calendarYear}`;
+                bodyEl.innerHTML = `
+                    <p>Le plafond légal de versements sur un PEA est fixé à <strong class="text-white">150 000 €</strong>, tandis que les plus-values et dividendes réinvestis capitalisent sans plafond.</p>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="flex justify-between"><span>Versements réguliers cumulés :</span><span class="text-white font-semibold">${fmtEur(row.peaRegularContrib)}</span></div>
+                        <div class="flex justify-between"><span>Versements ponctuels cumulés :</span><span class="text-[#FBBF24] font-semibold">${fmtEur(row.peaExceptionalContrib)}</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1"><span>Total versé (plafond 150 000 €) :</span><span class="text-white font-bold">${fmtEur(row.peaContrib)}</span></div>
+                        <div class="flex justify-between text-[#38BDF8]"><span>Gains & intérêts composés (${fmtPct(row.peaInterestShare)}) :</span><span class="font-bold">+${fmtEur(row.peaGains)}</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-white"><span>PEA Total Brut :</span><span>${fmtEur(row.peaGross)}</span></div>
+                        <div class="flex justify-between text-[#34D399]"><span>PEA Net clôture (-17,2 % PS gains) :</span><span class="font-bold">${fmtEur(row.peaNet)}</span></div>
+                    </div>
+                `;
+            } else if (type === 'header_sarl' || type === 'kpi_sarl') {
+                titleEl.textContent = `SARL Patrimoniale à Déc. ${row.calendarYear}`;
+                bodyEl.innerHTML = `
+                    <p>Après le plafond de <strong class="text-white">${fmtEur(state.profile.sarlCash2026 + state.profile.sarlAssetSale2027 + state.benef2027)}</strong> atteint fin Déc. 2027, la société capitalise en autonomie sur un contrat de capitalisation personne morale (rendement ETF - 0,5 %, moins ${fmtEur(state.sarlAnnualFees)}/an de frais fixes).</p>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="flex justify-between"><span>Valeur brute en société :</span><span class="text-white font-bold">${fmtEur(row.sarlGross)}</span></div>
+                        <div class="flex justify-between text-[#F87171]"><span>Charges TNS + IR à la sortie (-${cutPct} %) :</span><span>-${fmtEur(row.sarlLatentTax)}</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-[#FBBF24]"><span>Net récupérable en poche (${coeffPct} %) :</span><span>${fmtEur(row.sarlNet)}</span></div>
+                    </div>
+                `;
+            } else if (type === 'row') {
+                titleEl.textContent = `Bilan complet — Déc. ${row.calendarYear}`;
+                bodyEl.innerHTML = `
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="font-bold text-[#34D399] mb-1">1. Scénario liquidation totale (Net en poche)</div>
+                        <div class="flex justify-between"><span>PEA Brut :</span><span class="text-white">${fmtEur(row.peaGross)}</span></div>
+                        <div class="flex justify-between text-[#F87171]"><span>Impôt clôture PEA (17,2 % PS sur ${fmtEur(row.peaGains)} gains) :</span><span>-${fmtEur(row.peaLatentTax)}</span></div>
+                        <div class="flex justify-between text-[#34D399]"><span>PEA Net clôture :</span><span class="font-bold">${fmtEur(row.peaNet)}</span></div>
+                        <div class="flex justify-between"><span>Livret A / Fonds Euros AV :</span><span class="text-white">${fmtEur(row.precautionNet)}</span></div>
+                        <div class="flex justify-between"><span>SARL Nette (${coeffPct} % de ${fmtEur(row.sarlGross)}) :</span><span class="text-[#FBBF24] font-semibold">${fmtEur(row.sarlNet)}</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-white text-sm"><span>Patrimoine NET Total :</span><span class="text-[#34D399]">${fmtEur(row.totalNet)}</span></div>
+                    </div>
+                    <div class="ios-subcard p-3.5 rounded-2xl space-y-1.5 text-xs tabular-nums">
+                        <div class="font-bold text-[#10B981] mb-1">2. Scénario rentier (4 %/an sur le brut)</div>
+                        <div class="flex justify-between"><span>Rente nette PEA :</span><span class="text-[#34D399] font-semibold">${fmtEur(row.rentPeaMonthly)} / mois</span></div>
+                        <div class="flex justify-between"><span>Rente nette SARL :</span><span class="text-[#FBBF24] font-semibold">${fmtEur(row.rentSarlMonthly)} / mois</span></div>
+                        <div class="flex justify-between border-t border-white/10 pt-1.5 font-extrabold text-white text-sm"><span>Rente mensuelle NETTE :</span><span class="text-[#10B981]">${fmtEur(row.rentTotalMonthly)} / mois</span></div>
+                    </div>
+                `;
+            }
+
+            sheet.classList.remove('hidden');
+            requestAnimationFrame(() => sheet.classList.add('bottom-sheet-open'));
+        }
+
+        function closeInfoSheet() {
+            const sheet = document.getElementById('info-sheet');
+            sheet.classList.remove('bottom-sheet-open');
+            setTimeout(() => sheet.classList.add('hidden'), 260);
+        }
+
+        // One-Time Deposits Management (Onglet Versements PEA)
+        function toggleAddDepositForm(forceState = null) {
+            const form = document.getElementById('add-deposit-form');
+            const shouldShow = forceState !== null ? forceState : form.classList.contains('hidden');
+            if (shouldShow) {
+                form.classList.remove('hidden');
+                document.getElementById('dep-amount').focus();
+            } else {
+                form.classList.add('hidden');
+            }
+        }
+
+        function handleAddDeposit(event) {
+            event.preventDefault();
+            const year = parseInt(document.getElementById('dep-year').value, 10);
+            const amount = Math.max(0, Math.round(parseFloat(document.getElementById('dep-amount').value) || 0));
+            const label = document.getElementById('dep-label').value.trim() || 'Versement ponctuel';
+            const isPlanned = document.getElementById('dep-type').value === 'planned';
+            const todayStr = new Date().toLocaleDateString('fr-FR');
+
+            if (amount <= 0) return;
+
+            state.oneTimeDeposits.push({
+                id: 'dep_' + Date.now(),
+                year,
+                amount,
+                label,
+                isPlanned,
+                createdAt: todayStr
+            });
+            state.oneTimeDeposits.sort((a, b) => a.year - b.year);
+            saveDeposits();
+
+            document.getElementById('dep-amount').value = '';
+            document.getElementById('dep-label').value = '';
+            document.getElementById('dep-type').value = 'unplanned';
+            toggleAddDepositForm(false);
+            updateSimulation();
+        }
+
+        function removeDeposit(id) {
+            state.oneTimeDeposits = state.oneTimeDeposits.filter(d => d.id !== id);
+            saveDeposits();
+            updateSimulation();
+        }
+
+        function clearAllDeposits() {
+            state.oneTimeDeposits = [];
+            saveDeposits();
+            updateSimulation();
+        }
+
+        function renderDepositsList() {
+            const unplannedListEl = document.getElementById('unplanned-deposits-list');
+            const plannedListEl = document.getElementById('deposits-list');
+            const unplannedBadgeEl = document.getElementById('unplanned-total-badge');
+            const plannedBadgeEl = document.getElementById('planned-total-badge');
+            const impactCardEl = document.getElementById('unplanned-impact-card');
+
+            const unplannedDeposits = state.oneTimeDeposits.filter(d => !d.isPlanned);
+            const plannedDeposits = state.oneTimeDeposits.filter(d => d.isPlanned);
+
+            const unplannedTotal = unplannedDeposits.reduce((acc, d) => acc + d.amount, 0);
+            const plannedTotal = plannedDeposits.reduce((acc, d) => acc + d.amount, 0);
+
+            unplannedBadgeEl.textContent = fmtEur(unplannedTotal);
+            plannedBadgeEl.textContent = fmtEur(plannedTotal);
+
+            // Calculate Strategy Impact: Current Scenario vs Scenario Without Unplanned Deposits
+            const baselineWithoutUnplanned = calculateProjections(plannedDeposits);
+            const currentHorizonRow = latestData[state.selectedYear];
+            const baselineHorizonRow = baselineWithoutUnplanned[state.selectedYear];
+
+            const deltaPeaNet = currentHorizonRow.peaNet - baselineHorizonRow.peaNet;
+            const deltaPeaGains = currentHorizonRow.peaGains - baselineHorizonRow.peaGains;
+            const deltaRentMonthly = currentHorizonRow.rentTotalMonthly - baselineHorizonRow.rentTotalMonthly;
+
+            const currentCapRow = latestData.find(r => r.peaContrib >= PEA_LEGAL_CAP);
+            const baselineCapRow = baselineWithoutUnplanned.find(r => r.peaContrib >= PEA_LEGAL_CAP);
+
+            let capGainText = 'Plafond 150 k€ non atteint d\'ici 2041';
+            if (currentCapRow && baselineCapRow) {
+                const yearsSaved = baselineCapRow.calendarYear - currentCapRow.calendarYear;
+                capGainText = yearsSaved > 0
+                    ? `Déc. ${currentCapRow.calendarYear} (-${yearsSaved} an${yearsSaved > 1 ? 's' : ''} vs ${baselineCapRow.calendarYear})`
+                    : `Déc. ${currentCapRow.calendarYear} (inchangé)`;
+            } else if (currentCapRow && !baselineCapRow) {
+                capGainText = `Atteint en Déc. ${currentCapRow.calendarYear} (vs > 2041)`;
+            }
+
+            if (unplannedDeposits.length === 0) {
+                impactCardEl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-[#38BDF8]">📊 Impact des apports non prévus</span>
+                        <span class="text-[11px] text-slate-400">Horizon Déc. ${currentHorizonRow.calendarYear}</span>
+                    </div>
+                    <p class="text-xs text-slate-400 leading-relaxed">
+                        Aucun apport imprévu enregistré pour le moment. Ajoute une prime, un remboursement ou une opportunité pour mesurer son effet accélérateur sur ton plafond PEA et ta rente.
+                    </p>
+                `;
+            } else {
+                impactCardEl.innerHTML = `
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-xs font-extrabold text-[#38BDF8]">📊 Impact stratégique des apports imprévus</span>
+                        <span class="text-[11px] font-semibold text-slate-400">À Déc. ${currentHorizonRow.calendarYear}</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2 pt-0.5 tabular-nums">
+                        <div class="bg-[#070A11]/80 rounded-xl p-2.5 border border-white/[0.06]">
+                            <div class="text-[10px] text-slate-400">PEA Net gagné</div>
+                            <div class="text-xs sm:text-sm font-extrabold text-[#34D399] mt-0.5">+${fmtEur(deltaPeaNet)}</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">dont +${fmtEur(deltaPeaGains)} gains</div>
+                        </div>
+                        <div class="bg-[#070A11]/80 rounded-xl p-2.5 border border-white/[0.06]">
+                            <div class="text-[10px] text-slate-400">Bonus rente 4%</div>
+                            <div class="text-xs sm:text-sm font-extrabold text-[#10B981] mt-0.5">+${fmtEur(deltaRentMonthly)}/m</div>
+                            <div class="text-[10px] text-slate-500 mt-0.5">net en poche</div>
+                        </div>
+                        <div class="bg-[#070A11]/80 rounded-xl p-2.5 border border-white/[0.06]">
+                            <div class="text-[10px] text-slate-400">Cap 150 k€ PEA</div>
+                            <div class="text-[11px] font-extrabold text-[#FBBF24] mt-0.5 leading-tight">${capGainText}</div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (!unplannedDeposits.length) {
+                unplannedListEl.innerHTML = `<div class="ios-subcard rounded-2xl p-3.5 text-center text-xs text-slate-400">Aucun versement ponctuel non prévu dans l'historique.</div>`;
+            } else {
+                unplannedListEl.innerHTML = unplannedDeposits.map(dep => `
+                    <div class="ios-subcard rounded-2xl p-3.5 flex items-center justify-between gap-3 border border-[#38BDF8]/25">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded-lg bg-[#38BDF8]/20 text-[#7DD3FC] text-[11px] font-extrabold tabular-nums">Déc. ${dep.year}</span>
+                                <span class="text-xs sm:text-sm font-bold text-white truncate">${dep.label}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">
+                                Imprévu • Enregistré : ${dep.createdAt || 'Ajout manuel'} • Capitalise dès Janv. ${dep.year + 1}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-sm font-extrabold text-[#38BDF8] tabular-nums">+${fmtEur(dep.amount)}</span>
+                            <button type="button" onclick="removeDeposit('${dep.id}')" aria-label="Supprimer ce versement"
+                                class="w-10 h-10 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-[#F87171] font-bold text-xs flex items-center justify-center active:scale-90 transition-transform">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            if (!plannedDeposits.length) {
+                plannedListEl.innerHTML = `<div class="ios-subcard rounded-2xl p-3.5 text-center text-xs text-slate-400">Aucun apport ponctuel prévu au plan initial.</div>`;
+            } else {
+                plannedListEl.innerHTML = plannedDeposits.map(dep => `
+                    <div class="ios-subcard rounded-2xl p-3.5 flex items-center justify-between gap-3 border border-white/[0.07]">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-lg bg-[#F59E0B]/20 text-[#FBBF24] text-[11px] font-extrabold tabular-nums">Déc. ${dep.year}</span>
+                                <span class="text-xs sm:text-sm font-bold text-white truncate">${dep.label}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 mt-1">Prévu • Injecté fin Déc. ${dep.year} • Travaille dès Janv. ${dep.year + 1}</div>
+                        </div>
+                        <div class="flex items-center gap-2.5 shrink-0">
+                            <span class="text-sm font-extrabold text-[#34D399] tabular-nums">+${fmtEur(dep.amount)}</span>
+                            <button type="button" onclick="removeDeposit('${dep.id}')" aria-label="Supprimer ce versement"
+                                class="w-10 h-10 rounded-xl bg-red-500/10 hover:bg-red-500/20 text-[#F87171] font-bold text-xs flex items-center justify-center active:scale-90 transition-transform">
+                                ✕
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+        }
+
+        // Core Financial Engine (Enforcing 150 000 € PEA Legal Contribution Cap & Exact Flows)
+        function calculateProjections(depositsSource = state.oneTimeDeposits) {
+            const p = state.profile;
+            const rows = [];
+            const r = state.etfReturn;
+            const monthlyRate = Math.pow(1 + r, 1 / 12) - 1;
+            const precautionRate = Math.pow(1 + 0.022, 1 / 12) - 1;
+
+            // Group one-time deposits by calendar year
+            const depositsByYear = {};
+            depositsSource.forEach(d => {
+                depositsByYear[d.year] = (depositsByYear[d.year] || 0) + d.amount;
+            });
+
+            // t = 0 (Déc. 2026) Initial State from Local Profile
+            let peaGross = p.peaInitialGross;
+            let peaRegularContrib = p.peaInitialContrib;
+            let peaExceptionalContrib = 0;
+
+            // Optional one-time deposit specifically added in 2026
+            const initExtra2026 = Math.min(depositsByYear[2026] || 0, Math.max(0, PEA_LEGAL_CAP - peaRegularContrib));
+            peaGross += initExtra2026;
+            peaExceptionalContrib += initExtra2026;
+
+            let precautionGross = p.precautionInitial;
+            let sarlGross = p.sarlCash2026;
+            const sarlTargetDec2027 = p.sarlCash2026 + p.sarlAssetSale2027 + state.benef2027;
+
+            rows.push(buildYearSnapshot(
+                0, 2026, peaGross, peaRegularContrib, peaExceptionalContrib,
+                precautionGross, sarlGross, p.peaMonthly2027_2028, initExtra2026, initExtra2026
+            ));
+
+            for (let t = 1; t <= 15; t++) {
+                const calendarYear = 2026 + t;
+                let annualSavedToPea = 0;
+                let annualExceptionalAdded = 0;
+                const prevSnapshot = rows[t - 1];
+                const targetMonthlyPea = t <= 2 ? p.peaMonthly2027_2028 : p.peaMonthly2029Plus;
+                let effectiveMonthlyPea = 0;
+
+                for (let m = 1; m <= 12; m++) {
+                    const remainingCapBeforeMonthly = Math.max(0, PEA_LEGAL_CAP - (peaRegularContrib + peaExceptionalContrib));
+                    const actualMonthly = Math.min(targetMonthlyPea, remainingCapBeforeMonthly);
+
+                    peaGross = (peaGross + actualMonthly) * (1 + monthlyRate);
+                    peaRegularContrib += actualMonthly;
+                    annualSavedToPea += actualMonthly;
+                    if (m === 12) effectiveMonthlyPea = actualMonthly;
+
+                    // End of December one-time deposits (0% interest in injection year)
+                    if (m === 12 && depositsByYear[calendarYear]) {
+                        const remainingCapAfterMonthly = Math.max(0, PEA_LEGAL_CAP - (peaRegularContrib + peaExceptionalContrib));
+                        const actualOneTime = Math.min(depositsByYear[calendarYear], remainingCapAfterMonthly);
+                        peaGross += actualOneTime;
+                        peaExceptionalContrib += actualOneTime;
+                        annualSavedToPea += actualOneTime;
+                        annualExceptionalAdded += actualOneTime;
+                    }
+
+                    // Precaution savings (Livret A / Fonds Euros at 2.2%/yr)
+                    precautionGross = (precautionGross + p.precautionMonthly) * (1 + precautionRate);
+                }
+
+                // SARL Trajectory
+                if (t === 1) {
+                    sarlGross = sarlTargetDec2027;
+                } else {
+                    const netPortfolioRate = Math.max(0, r - 0.005);
+                    sarlGross = Math.max(0, sarlGross * (1 + netPortfolioRate) - state.sarlAnnualFees);
+                }
+
+                const snap = buildYearSnapshot(
+                    t, calendarYear, peaGross, peaRegularContrib, peaExceptionalContrib,
+                    precautionGross, sarlGross, effectiveMonthlyPea, annualSavedToPea, annualExceptionalAdded
+                );
+                snap.peaAnnualGrossGain = Math.max(0, (snap.peaGross - prevSnapshot.peaGross) - annualSavedToPea);
+                rows.push(snap);
+            }
+
+            return rows;
+        }
+
+        function buildYearSnapshot(t, calendarYear, peaGross, peaRegularContrib, peaExceptionalContrib, precautionGross, sarlGross, monthlyPeaContrib, peaAnnualSaved, peaAnnualExceptional) {
+            const peaContrib = peaRegularContrib + peaExceptionalContrib;
+            const peaGains = Math.max(0, peaGross - peaContrib);
+            const peaInterestShare = peaGross > 0 ? (peaGains / peaGross) : 0;
+            const peaLatentTax = peaGains * 0.172;
+            const peaNet = peaGross - peaLatentTax;
+
+            const precautionNet = precautionGross;
+            const persoGross = peaGross + precautionGross;
+            const persoNet = peaNet + precautionNet;
+
+            const sarlDeductionRate = state.tmi === 11 ? 0.35 : 0.48;
+            const sarlNetCoeff = 1 - sarlDeductionRate;
+            const sarlLatentTax = sarlGross * sarlDeductionRate;
+            const sarlNet = sarlGross * sarlNetCoeff;
+
+            const totalGross = persoGross + sarlGross;
+            const totalNet = persoNet + sarlNet;
+
+            const peaAnnualNetWithdrawal = (peaGross * 0.04) * (1 - 0.172 * peaInterestShare);
+            const rentPeaMonthly = peaAnnualNetWithdrawal / 12;
+
+            const sarlAnnualNetWithdrawal = (sarlGross * 0.04) * sarlNetCoeff;
+            const rentSarlMonthly = sarlAnnualNetWithdrawal / 12;
+
+            const rentTotalMonthly = rentPeaMonthly + rentSarlMonthly;
+
+            return {
+                t,
+                calendarYear,
+                peaGross,
+                peaRegularContrib,
+                peaExceptionalContrib,
+                peaContrib,
+                peaGains,
+                peaInterestShare,
+                peaLatentTax,
+                peaNet,
+                precautionGross,
+                precautionNet,
+                persoGross,
+                persoNet,
+                sarlGross,
+                sarlLatentTax,
+                sarlNet,
+                sarlDeductionRate,
+                sarlNetCoeff,
+                totalGross,
+                totalNet,
+                monthlyPeaContrib,
+                peaAnnualSaved,
+                peaAnnualExceptional,
+                rentPeaMonthly,
+                rentSarlMonthly,
+                rentTotalMonthly
+            };
+        }
+
+        function getEventBadgeForYear(t, row) {
+            if (t === 0) return `Base actuelle (${fmtPct(row.peaInterestShare)} gains PEA)`;
+            if (t === 1) return 'An +1 • Cap SARL 2027';
+            if (t === 2) return `An +2 • DCA ${state.profile.peaMonthly2029Plus} €/m dès 2029`;
+            if (row.peaContrib >= PEA_LEGAL_CAP) return 'Plafond 150 k€ PEA atteint';
+            if (t === 10) return 'Horizon 10 ans';
+            return `DCA ${row.monthlyPeaContrib} €/m • ${fmtPct(row.peaInterestShare)} gains`;
+        }
+
+        function updateSimulation() {
+            state.selectedYear = parseInt(document.getElementById('slider-year').value, 10);
+            state.benef2027 = parseInt(document.getElementById('slider-benef2027').value, 10);
+            state.etfReturn = parseFloat(document.getElementById('slider-return').value) / 100;
+            state.sarlAnnualFees = parseInt(document.getElementById('slider-fees').value, 10);
+            state.showGross = document.getElementById('toggle-gross').checked;
+
+            // Show banner if local profile is still completely empty
+            const p = state.profile;
+            const isProfileEmpty = (p.peaInitialGross === 0 && p.peaMonthly2027_2028 === 0 && p.peaMonthly2029Plus === 0 && p.precautionInitial === 0 && p.sarlCash2026 === 0 && state.oneTimeDeposits.length === 0);
+            const banner = document.getElementById('empty-profile-banner');
+            if (banner) {
+                banner.style.display = isProfileEmpty ? 'flex' : 'none';
+            }
+
+            const sarlTotal2027 = p.sarlCash2026 + p.sarlAssetSale2027 + state.benef2027;
+            const sarlNetCoeff = state.tmi === 11 ? 0.65 : 0.52;
+            const sarlNet2027 = sarlTotal2027 * sarlNetCoeff;
+
+            // Update Settings Labels
+            document.getElementById('val-benef2027').textContent = fmtEur(state.benef2027);
+            document.getElementById('val-sarl-total2027').textContent = fmtEur(sarlTotal2027) + ' bruts';
+            document.getElementById('val-sarl-net2027').textContent = fmtEur(sarlNet2027) + ' nets';
+            document.getElementById('val-return').textContent = fmtPct(state.etfReturn) + ' / an';
+            document.getElementById('val-fees').textContent = fmtEur(state.sarlAnnualFees) + '/an';
+            document.getElementById('header-params-chip').textContent = `ETF ${fmtPct(state.etfReturn).replace(' ', '')} • TMI ${state.tmi}%`;
+
+            // Calculate Data
+            latestData = calculateProjections();
+            const current = latestData[state.selectedYear];
+
+            // Update Horizon Header
+            const horizonSuffix = state.selectedYear === 0 ? 'Aujourd\'hui' : `+${state.selectedYear} an${state.selectedYear > 1 ? 's' : ''}`;
+            document.getElementById('val-year').innerHTML = `Déc. ${current.calendarYear} <span class="text-xs font-medium text-slate-400">(${horizonSuffix})</span>`;
+            document.getElementById('badge-event-pill').textContent = getEventBadgeForYear(state.selectedYear, current);
+
+            // Update 4 KPI Cards
+            document.getElementById('kpi-total-net').textContent = fmtEur(current.totalNet);
+            document.getElementById('kpi-split-net').textContent = `${Math.round(current.persoNet / 1000)} k€ / ${Math.round(current.sarlNet / 1000)} k€`;
+            document.getElementById('kpi-total-gross').textContent = fmtEur(current.totalGross);
+            const grossSub = document.getElementById('kpi-gross-subrow');
+            grossSub.style.display = state.showGross ? 'flex' : 'none';
+
+            document.getElementById('kpi-rent-total').textContent = fmtEur(current.rentTotalMonthly);
+            document.getElementById('kpi-rent-pea').textContent = fmtEur(current.rentPeaMonthly) + ' / m';
+            document.getElementById('kpi-rent-sarl').textContent = fmtEur(current.rentSarlMonthly) + ' / m';
+
+            const targetBadge = document.getElementById('kpi-target-badge');
+            if (current.rentTotalMonthly >= 1000) {
+                targetBadge.textContent = '≥ 1 000 € atteint';
+                targetBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#10B981]/25 text-emerald-200 border border-[#10B981]/40';
+            } else {
+                const gap = Math.round(1000 - current.rentTotalMonthly);
+                targetBadge.textContent = `-${gap} € vs 1 000 €`;
+                targetBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[#F59E0B]/20 text-[#FBBF24] border border-[#F59E0B]/40';
+            }
+
+            document.getElementById('kpi-pea-interest-pct').textContent = `${fmtPct(current.peaInterestShare)} gains`;
+            document.getElementById('kpi-pea-gross').textContent = fmtEur(current.peaGross);
+            document.getElementById('kpi-pea-interest-eur').textContent = '+' + fmtEur(current.peaGains);
+            document.getElementById('kpi-pea-net').textContent = fmtEur(current.peaNet);
+
+            document.getElementById('kpi-sarl-coeff-badge').textContent = `Coeff. ${Math.round(current.sarlNetCoeff * 100)} %`;
+            document.getElementById('kpi-sarl-net').textContent = fmtEur(current.sarlNet);
+            document.getElementById('kpi-sarl-gross').textContent = fmtEur(current.sarlGross);
+            document.getElementById('kpi-sarl-latent').textContent = `-${fmtEur(current.sarlLatentTax)}`;
+
+            // Update PEA Legal Cap Gauge (150 000 €)
+            const capRatio = Math.min(1, current.peaContrib / PEA_LEGAL_CAP);
+            document.getElementById('cap-year-label').textContent = `Déc. ${current.calendarYear}`;
+            document.getElementById('cap-current-val').textContent = fmtEur(current.peaContrib);
+            document.getElementById('cap-progress-bar').style.width = `${(capRatio * 100).toFixed(1)}%`;
+            document.getElementById('cap-split-text').textContent = `Réguliers : ${fmtEur(current.peaRegularContrib)} • Ponctuels : ${fmtEur(current.peaExceptionalContrib)}`;
+
+            const capStatus = document.getElementById('cap-status-badge');
+            if (current.peaContrib >= PEA_LEGAL_CAP) {
+                capStatus.textContent = 'Plafond 150 k€ atteint';
+                capStatus.className = 'font-bold text-[#FBBF24]';
+            } else {
+                capStatus.textContent = `Reste ${fmtEur(PEA_LEGAL_CAP - current.peaContrib)}`;
+                capStatus.className = 'font-bold text-[#34D399]';
+            }
+
+            // Update Deposits List, Charts & Table
+            renderDepositsList();
+            if (state.activeTab === 'graphiques') {
+                renderCharts(latestData);
+            }
+            renderTable(latestData);
+        }
+
+        function setTmi(tmiValue) {
+            state.tmi = tmiValue;
+            const btn11 = document.getElementById('tmi-11');
+            const btn30 = document.getElementById('tmi-30');
+            const label = document.getElementById('val-tmi');
+
+            if (tmiValue === 11) {
+                btn11.className = 'min-h-[42px] text-xs font-extrabold rounded-xl bg-[#10B981] text-[#070A11] transition-all';
+                btn30.className = 'min-h-[42px] text-xs font-semibold rounded-xl text-slate-400 hover:text-white transition-all';
+                label.textContent = 'TMI 11 % (coeff. 0,65)';
+            } else {
+                btn30.className = 'min-h-[42px] text-xs font-extrabold rounded-xl bg-[#10B981] text-[#070A11] transition-all';
+                btn11.className = 'min-h-[42px] text-xs font-semibold rounded-xl text-slate-400 hover:text-white transition-all';
+                label.textContent = 'TMI 30 % (coeff. 0,52)';
+            }
+            updateSimulation();
+        }
+
+        function renderCharts(data) {
+            if (!data || !data.length) return;
+            const labels = data.map(d => `${d.calendarYear}`);
+            const persoNetSeries = data.map(d => Math.round(d.persoNet));
+            const sarlNetSeries = data.map(d => Math.round(d.sarlNet));
+            const totalGrossSeries = data.map(d => Math.round(d.totalGross));
+            const peaRegularSeries = data.map(d => Math.round(d.peaRegularContrib));
+            const peaExceptionalSeries = data.map(d => Math.round(d.peaExceptionalContrib));
+            const peaGainsSeries = data.map(d => Math.round(d.peaGains));
+            const peaInterestPctSeries = data.map(d => Number((d.peaInterestShare * 100).toFixed(1)));
+
+            // Chart 1: Patrimoine NET Réel en Poche
+            const ctxWealth = document.getElementById('wealthChart').getContext('2d');
+            if (wealthChart) wealthChart.destroy();
+
+            const wealthDatasets = [
+                {
+                    label: 'Perso NET (PEA net clôture + Livret A/AV)',
+                    data: persoNetSeries,
+                    borderColor: '#10B981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.24)',
+                    borderWidth: 2.5,
+                    pointRadius: data.map(d => d.t === state.selectedYear ? 6.5 : 2),
+                    pointBackgroundColor: '#10B981',
+                    tension: 0.25,
+                    fill: true,
+                    stack: 'netStack'
+                },
+                {
+                    label: 'SARL NETTE en poche',
+                    data: sarlNetSeries,
+                    borderColor: '#38BDF8',
+                    backgroundColor: 'rgba(56, 189, 248, 0.22)',
+                    borderWidth: 2.5,
+                    pointRadius: data.map(d => d.t === state.selectedYear ? 6.5 : 2),
+                    pointBackgroundColor: '#38BDF8',
+                    tension: 0.25,
+                    fill: true,
+                    stack: 'netStack'
+                }
+            ];
+
+            if (state.showGross) {
+                wealthDatasets.unshift({
+                    label: 'Total Brut affiché',
+                    data: totalGrossSeries,
+                    borderColor: '#F59E0B',
+                    backgroundColor: 'transparent',
+                    borderWidth: 2,
+                    borderDash: [5, 4],
+                    pointRadius: 2,
+                    tension: 0.25,
+                    fill: false,
+                    stack: 'grossStack'
+                });
+            }
+
+            wealthChart = new Chart(ctxWealth, {
+                type: 'line',
+                data: { labels, datasets: wealthDatasets },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#CBD5E1', usePointStyle: true, boxWidth: 8, font: { size: 11, weight: '600' } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 12,
+                            callbacks: {
+                                title: (items) => `Déc. ${items[0].label}`,
+                                label: (ctx) => ` ${ctx.dataset.label} : ${fmtEur(ctx.parsed.y)}`,
+                                footer: (items) => {
+                                    const idx = items[0].dataIndex;
+                                    return `Total NET : ${fmtEur(data[idx].totalNet)} • Rente : ${fmtEur(data[idx].rentTotalMonthly)}/m`;
+                                }
+                            }
+                        },
+                        annotation: {
+                            annotations: {
+                                selectedLine: {
+                                    type: 'line',
+                                    xMin: state.selectedYear,
+                                    xMax: state.selectedYear,
+                                    borderColor: '#10B981',
+                                    borderWidth: 2,
+                                    borderDash: [4, 4]
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: '#94A3B8', font: { size: 10 } } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: '#94A3B8', font: { size: 10 }, callback: (v) => (v / 1000) + 'k' }
+                        }
+                    }
+                }
+            });
+
+            // Chart 2: Anatomie du PEA
+            const ctxPea = document.getElementById('peaAnatomyChart').getContext('2d');
+            if (peaAnatomyChart) peaAnatomyChart.destroy();
+
+            peaAnatomyChart = new Chart(ctxPea, {
+                type: 'bar',
+                data: {
+                    labels,
+                    datasets: [
+                        {
+                            type: 'bar',
+                            label: 'Réguliers',
+                            data: peaRegularSeries,
+                            backgroundColor: 'rgba(71, 85, 105, 0.7)',
+                            stack: 'peaStack',
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Ponctuels',
+                            data: peaExceptionalSeries,
+                            backgroundColor: 'rgba(245, 158, 11, 0.85)',
+                            stack: 'peaStack',
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Gains composés',
+                            data: peaGainsSeries,
+                            backgroundColor: 'rgba(56, 189, 248, 0.85)',
+                            stack: 'peaStack',
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'line',
+                            label: '% gains PEA',
+                            data: peaInterestPctSeries,
+                            borderColor: '#10B981',
+                            backgroundColor: '#10B981',
+                            borderWidth: 2.2,
+                            pointRadius: 2.5,
+                            tension: 0.3,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: { mode: 'index', intersect: false },
+                    plugins: {
+                        legend: {
+                            position: 'bottom',
+                            labels: { color: '#CBD5E1', usePointStyle: true, boxWidth: 8, font: { size: 11, weight: '600' } }
+                        },
+                        tooltip: {
+                            backgroundColor: '#0F172A',
+                            borderColor: '#334155',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 12,
+                            callbacks: {
+                                title: (items) => `Déc. ${items[0].label}`,
+                                label: (ctx) => ctx.dataset.yAxisID === 'y1'
+                                    ? ` ${ctx.dataset.label} : ${ctx.parsed.y.toFixed(1).replace('.', ',')} %`
+                                    : ` ${ctx.dataset.label} : ${fmtEur(ctx.parsed.y)}`,
+                                footer: (items) => `PEA Brut : ${fmtEur(data[items[0].dataIndex].peaGross)}`
+                            }
+                        }
+                    },
+                    scales: {
+                        x: { stacked: true, grid: { display: false }, ticks: { color: '#94A3B8', font: { size: 10 } } },
+                        y: {
+                            stacked: true,
+                            beginAtZero: true,
+                            position: 'left',
+                            grid: { color: 'rgba(255,255,255,0.06)' },
+                            ticks: { color: '#94A3B8', font: { size: 10 }, callback: (v) => (v / 1000) + 'k' }
+                        },
+                        y1: {
+                            beginAtZero: true,
+                            max: 65,
+                            position: 'right',
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#34D399', font: { size: 10 }, callback: (v) => v + '%' }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTable(data) {
+            const tbody = document.getElementById('breakdown-tbody');
+            tbody.innerHTML = '';
+
+            data.forEach(row => {
+                const isSelected = row.t === state.selectedYear;
+                const tr = document.createElement('tr');
+                tr.className = isSelected
+                    ? 'bg-[#10B981]/15 font-semibold cursor-pointer active:bg-[#10B981]/25 transition-colors'
+                    : 'hover:bg-white/[0.04] active:bg-white/[0.08] cursor-pointer transition-colors';
+                tr.onclick = () => {
+                    document.getElementById('slider-year').value = row.t;
+                    updateSimulation();
+                    openInfoSheet('row', row.t);
+                };
+
+                const monthlyCell = row.t === 0
+                    ? `<span class="text-slate-500">${state.profile.peaMonthly2027_2028} €</span>`
+                    : (row.monthlyPeaContrib === 0
+                        ? `<span class="text-[#FBBF24] font-semibold">Plafond</span>`
+                        : `<span class="${row.t === 3 ? 'text-[#34D399] font-bold' : 'text-slate-300'}">${row.monthlyPeaContrib} €</span>`);
+
+                const excepCell = row.peaAnnualExceptional > 0
+                    ? `<span class="font-bold text-[#FBBF24]">+${fmtEur(row.peaAnnualExceptional)}</span>`
+                    : `<span class="text-slate-600">—</span>`;
+
+                const grossTotalSub = state.showGross
+                    ? `<span class="block text-[10px] font-normal text-slate-400">Brut ${fmtEur(row.totalGross)}</span>`
+                    : '';
+
+                const sarlGrossSub = state.showGross
+                    ? `<span class="block text-[10px] font-normal text-slate-400">Brut ${fmtEur(row.sarlGross)}</span>`
+                    : '';
+
+                tr.innerHTML = `
+                    <td class="py-3 px-3 whitespace-nowrap text-white font-bold sticky left-0 ${isSelected ? 'bg-[#112A27]' : 'bg-[#121927]'}">
+                        ${row.calendarYear}
+                    </td>
+                    <td class="py-3 px-2.5 text-right font-extrabold text-[#34D399] whitespace-nowrap">
+                        ${fmtEur(row.totalNet)}${grossTotalSub}
+                    </td>
+                    <td class="py-3 px-2.5 text-right font-semibold text-slate-200 whitespace-nowrap">
+                        ${fmtEur(row.peaGross)}
+                    </td>
+                    <td class="py-3 px-2.5 text-right font-semibold text-[#FBBF24] whitespace-nowrap">
+                        ${fmtEur(row.sarlNet)}${sarlGrossSub}
+                    </td>
+                    <td class="py-3 px-2.5 text-right whitespace-nowrap">${monthlyCell}</td>
+                    <td class="py-3 px-2.5 text-right whitespace-nowrap">${excepCell}</td>
+                    <td class="py-3 px-2.5 text-right font-semibold text-[#38BDF8] whitespace-nowrap">
+                        +${fmtEur(row.peaGains)} <span class="text-[10px] text-slate-400">(${fmtPct(row.peaInterestShare)})</span>
+                    </td>
+                    <td class="py-3 px-3 text-right font-extrabold whitespace-nowrap ${row.rentTotalMonthly >= 1000 ? 'text-[#10B981]' : 'text-slate-300'}">
+                        ${fmtEur(row.rentTotalMonthly)}/m
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Populate Year Dropdown in Versements Form (2026..2041)
+        function initDepositYearSelect() {
+            const select = document.getElementById('dep-year');
+            select.innerHTML = '';
+            for (let y = 2026; y <= 2041; y++) {
+                const opt = document.createElement('option');
+                opt.value = y;
+                opt.textContent = `Déc. ${y}`;
+                if (y === 2029) opt.selected = true;
+                select.appendChild(opt);
+            }
+        }
+
+        // Event Listeners
+        ['slider-year', 'slider-benef2027', 'slider-return', 'slider-fees'].forEach(id => {
+            document.getElementById(id).addEventListener('input', updateSimulation);
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape') {
+                closeSettingsSheet();
+                closeInfoSheet();
+                closeProfileSheet();
+            }
+        });
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initPWA();
+            initDepositYearSelect();
+            updateSimulation();
+        });
+    </script>
+</body>
+</html>
