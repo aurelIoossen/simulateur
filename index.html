@@ -242,8 +242,8 @@
                     ⬆️ Importer JSON
                     <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
                 </label>
-                <button type="button" onclick="openProfileSheet()" class="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-transform">
-                    Saisir
+                <button type="button" onclick="openProfileSheet(true)" class="min-h-[40px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-white text-xs font-bold active:scale-95 transition-transform">
+                    📋 Coller JSON / Saisir
                 </button>
             </div>
         </div>
@@ -762,15 +762,32 @@
             </form>
 
             <!-- Sauvegarde / Restauration JSON -->
-            <div class="ios-subcard p-3.5 rounded-2xl space-y-2.5 border border-white/[0.08]">
-                <div class="text-xs font-bold text-slate-200">Sauvegarde / Transfert (Fichier JSON local)</div>
-                <p class="text-[11px] text-slate-400">Exporte une sauvegarde dans tes Fichiers iCloud ou restaure tes données sur un nouvel iPhone.</p>
-                <div class="grid grid-cols-2 gap-2">
-                    <button type="button" onclick="exportBackupJSON()" class="min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
-                        ⬇️ Exporter JSON
+            <div class="ios-subcard p-3.5 rounded-2xl space-y-3 border border-white/[0.08]">
+                <div>
+                    <div class="text-xs font-bold text-slate-200">Sauvegarde / Importation JSON (100 % local)</div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Colle directement ton JSON ci-dessous ou importe/exporte un fichier.</p>
+                </div>
+
+                <!-- Zone Copier-Coller JSON -->
+                <div class="space-y-2">
+                    <textarea id="json-paste-area" rows="4" placeholder='Colle ici le contenu JSON ({ "version": 1, "profile": ... })'
+                        class="w-full p-2.5 rounded-xl bg-[#070A11] border border-white/15 text-[11px] font-mono text-slate-200 focus:border-[#10B981] outline-none resize-y"></textarea>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button type="button" onclick="pasteFromClipboardAndApply()" class="min-h-[42px] rounded-xl bg-[#38BDF8]/20 hover:bg-[#38BDF8]/30 border border-[#38BDF8]/30 text-xs font-extrabold text-[#7DD3FC] active:scale-95 transition-transform">
+                            📋 Coller presse-papiers
+                        </button>
+                        <button type="button" onclick="applyPastedJSON()" class="min-h-[42px] rounded-xl bg-[#10B981] text-[#070A11] text-xs font-extrabold active:scale-95 transition-transform">
+                            ✅ Injecter ce JSON
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2 pt-1 border-t border-white/[0.06]">
+                    <button type="button" onclick="exportBackupJSON()" class="min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white">
+                        ⬇️ Exporter fichier
                     </button>
-                    <label class="min-h-[42px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer">
-                        ⬆️ Importer JSON
+                    <label class="min-h-[40px] rounded-xl bg-white/10 hover:bg-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer">
+                        ⬆️ Importer fichier
                         <input type="file" accept=".json,application/json" onchange="importBackupJSON(event)" class="hidden">
                     </label>
                 </div>
@@ -978,7 +995,7 @@
             setTimeout(() => sheet.classList.add('hidden'), 260);
         }
 
-        function openProfileSheet() {
+        function openProfileSheet(focusPaste = false) {
             const p = state.profile;
             document.getElementById('prof-pea-gross').value = p.peaInitialGross;
             document.getElementById('prof-pea-contrib').value = p.peaInitialContrib;
@@ -991,7 +1008,16 @@
 
             const sheet = document.getElementById('profile-sheet');
             sheet.classList.remove('hidden');
-            requestAnimationFrame(() => sheet.classList.add('bottom-sheet-open'));
+            requestAnimationFrame(() => {
+                sheet.classList.add('bottom-sheet-open');
+                if (focusPaste) {
+                    const ta = document.getElementById('json-paste-area');
+                    if (ta) {
+                        ta.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        ta.focus();
+                    }
+                }
+            });
         }
 
         function closeProfileSheet() {
@@ -1042,7 +1068,98 @@
 
             const fb = document.getElementById('backup-feedback');
             fb.textContent = 'Sauvegarde JSON téléchargée sur cet appareil.';
+            fb.className = 'text-[11px] text-emerald-300 font-semibold';
             fb.classList.remove('hidden');
+        }
+
+        function parseAndApplyJSONString(rawText) {
+            const fb = document.getElementById('backup-feedback');
+            try {
+                const cleaned = (rawText || '').trim();
+                if (!cleaned) {
+                    if (fb) {
+                        fb.textContent = 'Colle d\'abord un texte JSON valide.';
+                        fb.className = 'text-[11px] text-[#FBBF24] font-semibold';
+                        fb.classList.remove('hidden');
+                    }
+                    return false;
+                }
+                const data = JSON.parse(cleaned);
+                if (data.profile) {
+                    state.profile = { ...ANONYMOUS_PROFILE, ...data.profile };
+                    persistProfile();
+                }
+                if (Array.isArray(data.oneTimeDeposits)) {
+                    state.oneTimeDeposits = data.oneTimeDeposits;
+                    saveDeposits();
+                }
+                if (data.settings) {
+                    if (typeof data.settings.benef2027 === 'number') {
+                        document.getElementById('slider-benef2027').value = data.settings.benef2027;
+                    }
+                    if (typeof data.settings.etfReturn === 'number') {
+                        document.getElementById('slider-return').value = (data.settings.etfReturn * 100).toFixed(1);
+                    }
+                    if (typeof data.settings.sarlAnnualFees === 'number') {
+                        document.getElementById('slider-fees').value = data.settings.sarlAnnualFees;
+                    }
+                    if (data.settings.tmi === 11 || data.settings.tmi === 30) {
+                        setTmi(data.settings.tmi);
+                    }
+                }
+                updateSimulation();
+
+                // Synchronise les champs du formulaire local
+                const p = state.profile;
+                document.getElementById('prof-pea-gross').value = p.peaInitialGross;
+                document.getElementById('prof-pea-contrib').value = p.peaInitialContrib;
+                document.getElementById('prof-pea-dca1').value = p.peaMonthly2027_2028;
+                document.getElementById('prof-pea-dca2').value = p.peaMonthly2029Plus;
+                document.getElementById('prof-prec-init').value = p.precautionInitial;
+                document.getElementById('prof-prec-monthly').value = p.precautionMonthly;
+                document.getElementById('prof-sarl-init').value = p.sarlCash2026;
+                document.getElementById('prof-sarl-extra2027').value = p.sarlAssetSale2027;
+
+                if (fb) {
+                    fb.textContent = '✅ Données injectées avec succès dans la mémoire locale de ton iPhone !';
+                    fb.className = 'text-[11px] text-emerald-300 font-semibold';
+                    fb.classList.remove('hidden');
+                }
+                return true;
+            } catch (err) {
+                if (fb) {
+                    fb.textContent = '❌ Format JSON invalide. Vérifie que tout le bloc { ... } est bien copié.';
+                    fb.className = 'text-[11px] text-[#F87171] font-semibold';
+                    fb.classList.remove('hidden');
+                }
+                return false;
+            }
+        }
+
+        function applyPastedJSON() {
+            const rawText = document.getElementById('json-paste-area').value;
+            parseAndApplyJSONString(rawText);
+        }
+
+        async function pasteFromClipboardAndApply() {
+            const ta = document.getElementById('json-paste-area');
+            try {
+                if (navigator.clipboard && navigator.clipboard.readText) {
+                    const clipText = await navigator.clipboard.readText();
+                    ta.value = clipText;
+                    parseAndApplyJSONString(clipText);
+                    return;
+                }
+            } catch (e) {
+                // Fallback si Safari demande un collage manuel dans le champ
+            }
+            ta.focus();
+            const fb = document.getElementById('backup-feedback');
+            if (fb) {
+                fb.textContent = 'Appuie dans la zone ci-dessus puis choisis « Coller » sur iOS, et clique sur « Injecter ce JSON ».';
+                fb.className = 'text-[11px] text-[#7DD3FC] font-semibold';
+                fb.classList.remove('hidden');
+            }
         }
 
         function importBackupJSON(event) {
@@ -1050,43 +1167,7 @@
             if (!file) return;
             const reader = new FileReader();
             reader.onload = (e) => {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.profile) {
-                        state.profile = { ...ANONYMOUS_PROFILE, ...data.profile };
-                        persistProfile();
-                    }
-                    if (Array.isArray(data.oneTimeDeposits)) {
-                        state.oneTimeDeposits = data.oneTimeDeposits;
-                        saveDeposits();
-                    }
-                    if (data.settings) {
-                        if (typeof data.settings.benef2027 === 'number') {
-                            document.getElementById('slider-benef2027').value = data.settings.benef2027;
-                        }
-                        if (typeof data.settings.etfReturn === 'number') {
-                            document.getElementById('slider-return').value = (data.settings.etfReturn * 100).toFixed(1);
-                        }
-                        if (typeof data.settings.sarlAnnualFees === 'number') {
-                            document.getElementById('slider-fees').value = data.settings.sarlAnnualFees;
-                        }
-                        if (data.settings.tmi === 11 || data.settings.tmi === 30) {
-                            setTmi(data.settings.tmi);
-                        }
-                    }
-                    updateSimulation();
-                    const fb = document.getElementById('backup-feedback');
-                    if (fb) {
-                        fb.textContent = 'Données injectées avec succès dans la mémoire locale de cet iPhone.';
-                        fb.classList.remove('hidden');
-                    }
-                } catch (err) {
-                    const fb = document.getElementById('backup-feedback');
-                    if (fb) {
-                        fb.textContent = 'Fichier JSON invalide.';
-                        fb.classList.remove('hidden');
-                    }
-                }
+                parseAndApplyJSONString(e.target.result);
             };
             reader.readAsText(file);
             event.target.value = '';
